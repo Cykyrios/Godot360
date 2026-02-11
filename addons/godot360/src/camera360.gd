@@ -50,6 +50,12 @@ enum Lens {
 ## The [SubViewport] to use for all subcameras. Use this to set viewport settings such as
 ## antialiasing and other quality settings.
 @export var subviewport: SubViewport = null
+## If true, the subviewports of each cameras will be dynamically resized to match
+## the main viewport's largest dimension.
+@export var auto_resize_subviewport: bool = false:
+	set(value):
+		auto_resize_subviewport = value
+		set_auto_resize_callback()
 
 var viewports : Array[SubViewport] = []
 var cameras : Array[Camera3D] = []
@@ -59,8 +65,22 @@ var render_quad: MeshInstance3D = null
 ## The material used to produce the final image.
 var mat := ShaderMaterial.new()
 
+func adapt_subviewports_sizes() -> void:
+	mat.set_shader_parameter("resolution", get_viewport().size)
+	var biggest_square_size: Vector2i = Vector2i.ONE*(max(get_viewport().size[0], get_viewport().size[1]))
+	for viewport in viewports:
+		viewport.size = biggest_square_size
+
+func set_auto_resize_callback() -> void:
+	if not get_viewport():
+		return
+	if auto_resize_subviewport:
+		get_viewport().size_changed.connect(adapt_subviewports_sizes)
+	elif get_viewport().size_changed.is_connected(adapt_subviewports_sizes):
+		get_viewport().size_changed.disconnect(adapt_subviewports_sizes)
 
 func _ready() -> void:
+	set_auto_resize_callback()
 	render_layer = int(pow(2, render_layer - 1))
 	cull_mask = render_layer
 
